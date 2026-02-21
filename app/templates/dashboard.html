@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Product Analytics Streaming Dashboard</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #0f172a;
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #1e293b;
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        button {
+            padding: 10px;
+            background: #22c55e;
+            border: none;
+            color: white;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .status-step {
+            padding: 5px;
+            margin-bottom: 5px;
+            background: #334155;
+            border-radius: 5px;
+        }
+
+        .product-card {
+            background: #334155;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+
+        #error-message {
+            color: red;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Real-Time Product Analytics Dashboard</h2>
+
+<div class="container">
+
+    <div class="panel">
+        <h3>Controls</h3>
+        <input id="keyword" placeholder="Search keyword" /><br><br>
+        <input id="limit" type="number" value="5"/><br><br>
+        <select id="platform">
+            <option value="amazon">Amazon</option>
+            <option value="meesho">meesho</option>
+        </select><br><br>
+        <button onclick="startScraping()">Start Scraping</button>
+
+        <h4>Process Flow</h4>
+        <div id="status"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Live Products</h3>
+        <div id="products"></div>
+    </div>
+
+</div>
+
+<div id="error-message"></div>
+
+<script>
+function startScraping() {
+    document.getElementById("status").innerHTML = "";
+    document.getElementById("products").innerHTML = "";
+    document.getElementById("error-message").style.display = "none";
+
+    const keyword = document.getElementById("keyword").value;
+    const limit = document.getElementById("limit").value;
+    const platform = document.getElementById("platform").value;
+
+    const eventSource = new EventSource(
+        `/scrape/stream?keyword=${keyword}&limit=${limit}&platform=${platform}`
+    );
+
+    eventSource.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+
+        if (data.type === "status") {
+            const step = document.createElement("div");
+            step.className = "status-step";
+            step.innerText = "[Status] " + data.step;
+            document.getElementById("status").appendChild(step);
+        }
+
+        if (data.type === "product") {
+            const card = document.createElement("div");
+            card.className = "product-card";
+            card.innerHTML = `
+                <b>${data.data.title}</b><br>
+                Price: Rs. ${data.data.price}<br>
+                Rating: ${data.data.rating}
+            `;
+            document.getElementById("products").appendChild(card);
+        }
+
+        if (data.type === "completed") {
+            const done = document.createElement("div");
+            done.innerText = "[Completed] Scraping Completed";
+            document.getElementById("status").appendChild(done);
+            eventSource.close();
+        }
+
+        if (data.type === "error") {
+            document.getElementById("error-message").textContent = data.message;
+            document.getElementById("error-message").style.display = "block";
+            eventSource.close();
+        }
+    };
+
+    eventSource.onerror = function(err) {
+        document.getElementById("error-message").textContent = "Connection error. Please try again.";
+        document.getElementById("error-message").style.display = "block";
+        eventSource.close();
+    };
+}
+</script>
+
+</body>
+</html>
